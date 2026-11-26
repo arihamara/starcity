@@ -7,12 +7,22 @@ org 100h
     mov ax, 0A000h
     mov es, ax          ; ES = video memory
     cld
-
-    mov dx, 3DAh
-
- 
+    mov si, 7              ; advance to entry 0 for the first note
 
 .frame:
+    dec byte [noteTimer]   ; once per frame, not once per retrace poll
+    jnz .draw_frame
+    mov byte [noteTimer], 0xFF
+    call .note_off         ; release the current note before advancing
+    inc si
+    and si, 7              ; cycle through houseHeight[0..7]
+
+    mov ax, 0x6490         ; AH = velocity 100, AL = Note On
+    call .send_note
+
+.draw_frame:
+    push si                ; preserve the note index while drawing
+    mov dx, 3DAh           ; restore VGA status port after MIDI
     xor di, di
 
     mov al, 0xf+4          ; color blue
@@ -44,7 +54,7 @@ org 100h
 
     mov ax, 0x1D19          ; alternate wall colors 0x19 and 0x1D
 .house_wall:
-    mov cx, 15
+    mov cl, 15             ; CH is zero after the preceding REP fill
     rep stosb              ; fill the whole row with AL
     add di, 320 - 15
     xchg al, ah            ; switch colors for the next row
@@ -61,7 +71,7 @@ org 100h
 
     mov si, 119 * 320       ; first source row: just above the water
     mov di, 120 * 320 - 2      ; first destination row: water surface
-    mov bx, 80              ; rows 120 through 199
+    mov bl, 80              ; rows 120 through 199; BX is zero after the walls
 .reflect_row:
 
     mov ax, word[cs:frameIndex]
@@ -103,6 +113,7 @@ org 100h
 
 
 
+    pop si                 ; restore the current note index
     ; Check keyboard without waiting.
     mov ah, 1
     int 16h
@@ -113,11 +124,25 @@ org 100h
     cmp al, 27          ; Escape?
     jne .frame
 
+    call .note_off
+
     mov ax, 3           ; restore text mode
     int 10h
 
     mov ax, 4C00h
     int 21h             ; exit
 
-houseHeight db 50, 50, 40, 80, 99, 60, 80, 90, 50, 40
+.note_off:
+    mov ax, 0x0080         ; AH = release velocity, AL = Note Off
+.send_note:
+    mov dx, 0x330
+    out dx, al
+    mov al, [houseHeight + si]
+    out dx, al
+    mov al, ah
+    out dx, al
+    ret
+
+houseHeight db 60, 50, 40, 80, 99, 60, 80, 90
 frameIndex dw 0
+noteTimer db 1            ; play on the first frame, then every 255 frames
