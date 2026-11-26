@@ -32,36 +32,26 @@ org 100h
     cmp di, 320 * 120
     jb .sky_pixel
 
-    mov word [idx], 7       ; house amount
-    mov word [xPos], 60     ; house x position
+    mov si, 7               ; draw height entries 7 through 1
+    mov bp, 60              ; house X before the first step
 .draw_house:
-    add word [xPos], 20     ; house offset
-    
-    mov si, word [idx]      ; house index
-    imul si, si, 2
-    
-    mov di, 120                   ;  to ground
-    sub di, [houseHeight + si]    ; minus house height
-    imul di, di, 320              ; multiply by 320 to get the y position
+    add bp, 20
+    movzx bx, byte [houseHeight + si]
+    mov di, 120
+    sub di, bx              ; top Y = ground Y - height
+    imul di, di, 320
+    add di, bp
 
-    add di, [xPos]          ; house x position
-
-    mov al, 0xf+10               ; house color grey
-    mov ah, 0x1d               ; house window color white
-
-    mov bx, [houseHeight + si]   ; house wall height
-
+    mov ax, 0x1D19          ; alternate wall colors 0x19 and 0x1D
 .house_wall:
     mov cx, 15
     rep stosb              ; fill the whole row with AL
-    add di, 320
-    sub di, 15
+    add di, 320 - 15
     xchg al, ah            ; switch colors for the next row
     dec bx
     jnz .house_wall
 
-
-    dec word [idx]
+    dec si
     jnz .draw_house
 
     ; Copy the water reflection.
@@ -129,7 +119,5 @@ org 100h
     mov ax, 4C00h
     int 21h             ; exit
 
-xPos dw 10
-houseHeight dw 50, 50, 40, 80, 99, 60, 80, 90, 50, 40
-idx dw 0
+houseHeight db 50, 50, 40, 80, 99, 60, 80, 90, 50, 40
 frameIndex dw 0
