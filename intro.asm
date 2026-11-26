@@ -15,17 +15,13 @@ org 100h
 .frame:
     xor di, di
 
-    mov al, 11          ; color blue
+    mov al, 0xf+4          ; color blue
     mov cx, 320*120     ; sky
     rep stosb
 
-    mov al, 2           ; color green
-    mov cx, 320*80      ; ground
-    rep stosb
 
-
-    mov word [idx], 5       ; house amount
-    mov word [xPos], 0     ; house x position
+    mov word [idx], 4       ; house amount
+    mov word [xPos], 60     ; house x position
 .draw_house:
     add word [xPos], 20     ; house offset
     
@@ -39,7 +35,7 @@ org 100h
 
     add di, [xPos]          ; house x position
 
-    mov al, 4               ; house color red
+    mov al, 0xf+12               ; house color red
 
     mov bx, [houseHeight + si]   ; house wall height
 
@@ -59,9 +55,45 @@ org 100h
   ;  inc word [carX]
   ;  and word [carX], 0xff
     
+.water:
+    
+    push ds
+    push es
+    pop ds
 
+    mov si, 119 * 320       ; first source row: just above the water
+    mov di, 120 * 320 - 2      ; first destination row: water surface
+    mov bx, 80              ; rows 120 through 199
+.reflect_row:
+
+    mov ax, word[cs:frameIndex]
+    shr ax, 3
+    add ax, bx
+    and ax, 1
+    add ax, bx
+    sub ax, 80
+    inc ax                  ; BX starts at 80: offset is 1, 2, 1, 2
+    add di, ax
+
+    mov cx, 320
+    sub cx, ax              ; copy only what fits on this row
+    rep movsb
+    add si, ax              ; account for the source bytes we didn't copy
+    sub si, 2 * 320         ; go to the previous source row
+    dec bx
+    jnz .reflect_row
+    pop ds
+
+    mov bx, 120 * 320
+    mov cx, 80 * 320
+.fade:
+
+    sub byte [es:bx], 3
+    inc bx
+    loop .fade
 
 .wait_end:
+    inc word[frameIndex]
     in al, dx
     test al, 8
     jnz .wait_end
@@ -109,5 +141,6 @@ org 100h
 xPos dw 10
 yPos dw 80
 houseWidth dw 15, 15, 15, 15, 15, 15, 15
-houseHeight dw 50, 50, 80, 100, 90, 80, 80
+houseHeight dw 50, 50, 40, 80, 100, 60, 80
 idx dw 0
+frameIndex dw 0
