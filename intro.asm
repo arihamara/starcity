@@ -35,20 +35,22 @@ org 100h
 
     add di, [xPos]          ; house x position
 
-    mov al, 0xf+12               ; house color red
+    mov al, 0xf+12               ; house color grey
+    mov ah, 0x1d               ; house window color white
 
     mov bx, [houseHeight + si]   ; house wall height
 
 .house_wall:
 
-    mov cx, [houseWidth + si]    ; house wall width
-    rep stosb
-    
+.house_wall:
+    mov cx, [houseWidth + si]
+    rep stosb              ; fill the whole row with AL
     add di, 320
     sub di, [houseWidth + si]
-    
+    xchg al, ah            ; switch colors for the next row
     dec bx
     jnz .house_wall
+
 
     dec word [idx]
     jnz .draw_house
